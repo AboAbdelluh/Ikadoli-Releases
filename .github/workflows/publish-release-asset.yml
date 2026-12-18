@@ -1,0 +1,38 @@
+name: Publish release asset
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
+      asset:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+      chunks_dir:
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: staging
+      - name: Assemble, verify and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+          SHA256: ${{ inputs.sha256 }}
+          CHUNKS_DIR: ${{ inputs.chunks_dir }}
+        run: |
+          set -euo pipefail
+          cat "$CHUNKS_DIR"/*.part > "$ASSET"
+          echo "$SHA256  $ASSET" | sha256sum -c -
+          printf '%s  %s\n' "$SHA256" "$ASSET" > "$ASSET.sha256"
+          gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber --repo "$GITHUB_REPOSITORY"
